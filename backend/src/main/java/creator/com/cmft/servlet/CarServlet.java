@@ -1,78 +1,116 @@
 package creator.com.cmft.servlet;
 
 import com.google.gson.Gson;
+import creator.com.cmft.api.CreateCarRequest;
 import creator.com.cmft.model.Car;
 import creator.com.cmft.services.CarService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.List;
-import java.util.Map;
 
 @WebServlet("/api/cars")
 public class CarServlet extends HttpServlet {
+    private static final Logger logger = LoggerFactory.getLogger(CarServlet.class);
     private CarService carService;
     private Gson gson;
 
     @Override
     public void init() throws ServletException {
         carService = CarService.getInstance();
-        gson = new Gson();
+        gson = ServletUtils.getGson();
     }
 
     @Override
-    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        resp.setContentType("application/json");
-        resp.setCharacterEncoding("UTF-8");
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) 
+            throws ServletException, IOException {
+        logger.info("POST request received: {}", req.getRequestURI());
+        ServletUtils.setJsonResponseHeaders(resp);
+        PrintWriter out = resp.getWriter();
 
-        try{
-            // Request body
-            StringBuilder sb = new StringBuilder();
-            BufferedReader reader = req.getReader();
-            String line;
-            while((line = reader.readLine()) != null){
-                sb.append(line);
+        try {
+            String requestBody = ServletUtils.readRequestBody(req);
+            if (requestBody == null || requestBody.trim().isEmpty()) {
+                logger.warn("Empty request body for car creation");
+                ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_BAD_REQUEST, 
+                        "Request body is required");
+                return;
             }
 
-            //Parse JSON
-            Map<String, Object> carData = gson.fromJson(sb.toString(), Map.class);
-            String brand = (String) carData.get("brand");
-            String model = (String) carData.get("model");
-            int year = ((Double) carData.get("year")).intValue();
+            logger.debug("Request body: {}", requestBody);
 
-            //create car
-            Car car = carService.createCar(brand, model, year);
+            CreateCarRequest request;
+            try {
+                request = gson.fromJson(requestBody, CreateCarRequest.class);
+            } catch (Exception e) {
+                logger.error("JSON parsing error: {}", e.getMessage());
+                ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_BAD_REQUEST, 
+                        "Invalid JSON format");
+                return;
+            }
 
-            //send response
+            if (request == null) {
+                logger.warn("Null request DTO");
+                ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_BAD_REQUEST, 
+                        "Invalid request data");
+                return;
+            }
+
+            try {
+                request.validate();
+            } catch (IllegalArgumentException e) {
+                logger.warn("DTO validation error: {}", e.getMessage());
+                ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+                return;
+            }
+
+            Car car = carService.createCar(request.getBrand(), request.getModel(), request.getYear());
+
+            logger.info("Car created successfully with ID: {}", car.getId());
+
             resp.setStatus(HttpServletResponse.SC_CREATED);
-            PrintWriter out = resp.getWriter();
-            out.print(gson.toJson(car));
+            String responseJson = gson.toJson(car);
+            logger.debug("Response: {}", responseJson);
+            out.print(responseJson);
             out.flush();
+
+        } catch (IllegalArgumentException e) {
+            logger.warn("Validation error: {}", e.getMessage());
+            ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
         } catch (Exception e) {
-            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            PrintWriter out = resp.getWriter();
-            out.print("{\"error\": \"Invalid request data\"}");
-            out.flush();
+            logger.error("Unexpected error processing POST request", e);
+            ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, 
+                    "Internal server error");
         }
     }
 
     @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        resp.setContentType("application/json");
-        resp.setCharacterEncoding("UTF-8");
-
-        List<Car> cars = carService.getAllCars();
-
-        resp.setStatus(HttpServletResponse.SC_OK);
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) 
+            throws ServletException, IOException {
+        logger.info("GET request received: {}", req.getRequestURI());
+        ServletUtils.setJsonResponseHeaders(resp);
         PrintWriter out = resp.getWriter();
-        out.print(gson.toJson(cars));
-        out.flush();
-    }
 
+        try {
+            List<Car> cars = carService.getAllCars();
+            logger.info("Retrieved {} cars", cars.size());
+            
+            resp.setStatus(HttpServletResponse.SC_OK);
+            String responseJson = gson.toJson(cars);
+            logger.debug("Response: {}", responseJson);
+            out.print(responseJson);
+            out.flush();
+        } catch (Exception e) {
+            logger.error("Unexpected error processing GET request", e);
+            ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, 
+                    "Internal server error");
+        }
+    }
 }

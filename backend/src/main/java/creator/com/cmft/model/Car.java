@@ -22,7 +22,6 @@ public class Car {
         this.fuelEntries = new ArrayList<>();
     }
 
-    //Getters and Setters
     public Long getId() {
         return id;
     }
@@ -56,7 +55,8 @@ public class Car {
     }
 
     public List<FuelEntry> getFuelEntries(){
-        return fuelEntries;
+        // Return defensive copy to prevent external modification
+        return new ArrayList<>(fuelEntries);
     }
 
     public void setFuelEntries(List<FuelEntry> fuelEntries){

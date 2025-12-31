@@ -1,131 +1,92 @@
-# How to Run the (CMFT) Car Management & Fuel Tracking System
+# Car Management & Fuel Tracking System
+
+Java servlet-based REST API with CLI client for managing cars and tracking fuel consumption.
 
 ## Prerequisites
-- Java 25 (or compatible version)
+
+- Java 25+
 - Maven 3.x
 
-## Step 1: Build the Project
+## Quick Start
 
-Build all modules:
+### Build
+
 ```bash
 mvn clean package
 ```
 
-This will create:
-- `backend/target/backend-1.0-SNAPSHOT.war` - Backend WAR file
-- `cli/target/cli-1.0-SNAPSHOT.jar` - CLI executable JAR
+Produces:
+- `backend/target/backend-1.0-SNAPSHOT.war`
+- `cli/target/cli-1.0-SNAPSHOT.jar`
 
-## Step 2: Start the Backend Server
+### Run Backend
 
-### Option A: Using Tomcat Maven Plugin (Recommended for Development)
-
-From the project root:
 ```bash
 cd backend
 mvn tomcat7:run
 ```
 
-Or from the project root directly:
-```bash
-mvn -pl backend tomcat7:run
-```
+Server runs at `http://localhost:8080/backend`
 
-The server will start on `http://localhost:8080/backend`
+### Use CLI
 
-### Option B: Deploy to External Tomcat
-
-1. Copy the WAR file to Tomcat's webapps directory:
-```bash
-cp backend/target/backend-1.0-SNAPSHOT.war /path/to/tomcat/webapps/backend.war
-```
-
-2. Start Tomcat:
-```bash
-/path/to/tomcat/bin/startup.sh  # Linux/Mac
-# or
-/path/to/tomcat/bin/startup.bat  # Windows
-```
-
-3. The application will be available at `http://localhost:8080/backend`
-
-## Step 3: Run CLI Commands
-
-**Important:** Make sure the backend server is running before using the CLI.
-
-### Run the CLI from the project root:
-
-```bash
-java -jar cli/target/cli-1.0-SNAPSHOT.jar <command> [options]
-```
-
-### Example Commands:
-
-1. **Create a car:**
-```bash
-java -jar cli/target/cli-1.0-SNAPSHOT.jar create-car --brand Toyota --model Corolla --year 2018
-```
-
-2. **List all cars:**
-```bash
-java -jar cli/target/cli-1.0-SNAPSHOT.jar list-cars
-```
-
-3. **Add fuel entry:**
-```bash
-java -jar cli/target/cli-1.0-SNAPSHOT.jar add-fuel --carId 1 --liters 40 --price 52.5 --adometer 45000
-```
-
-4. **Get fuel statistics:**
-```bash
-java -jar cli/target/cli-1.0-SNAPSHOT.jar fuel-stats --carId 1
-```
-
-### Quick Start (Full Example):
-
-**Terminal 1 - Start Backend:**
-```bash
-cd backend
-mvn tomcat7:run
-```
-
-**Terminal 2 - Run CLI Commands:**
 ```bash
 # Create a car
 java -jar cli/target/cli-1.0-SNAPSHOT.jar create-car --brand Toyota --model Corolla --year 2018
 
-# Add fuel entry (use the car ID from previous command, usually 1)
-java -jar cli/target/cli-1.0-SNAPSHOT.jar add-fuel --carId 1 --liters 40 --price 52.5 --adometer 45000
+# Add fuel entry
+java -jar cli/target/cli-1.0-SNAPSHOT.jar add-fuel --carId 1 --liters 40 --price 52.5 --odometer 45000
 
-# Add another fuel entry
-java -jar cli/target/cli-1.0-SNAPSHOT.jar add-fuel --carId 1 --liters 45 --price 58.2 --adometer 45500
-
-# Get fuel statistics
+# Get statistics
 java -jar cli/target/cli-1.0-SNAPSHOT.jar fuel-stats --carId 1
 
 # List all cars
 java -jar cli/target/cli-1.0-SNAPSHOT.jar list-cars
 ```
 
-## Available Endpoints
+## API Endpoints
 
-Once the backend is running, these endpoints are available:
-
-- `POST /backend/api/cars` - Create a car
+**REST API:**
+- `POST /backend/api/cars` - Create car
 - `GET /backend/api/cars` - List all cars
 - `POST /backend/api/cars/{id}/fuel` - Add fuel entry
-- `GET /backend/servlet/fuel-stats?carId={id}` - Get fuel statistics (manual servlet)
+- `GET /backend/api/cars/{id}/fuel/stats` - Get fuel statistics
+
+**Manual Servlet:**
+- `GET /backend/servlet/fuel-stats?carId={id}` - Get fuel statistics (demonstrates manual servlet lifecycle)
+
+## CLI Commands
+
+| Command | Description |
+|--------|-------------|
+| `create-car --brand <brand> --model <model> --year <year>` | Create a new car |
+| `add-fuel --carId <id> --liters <liters> --price <price> --odometer <odometer>` | Add fuel entry |
+| `fuel-stats --carId <id>` | Get fuel statistics |
+| `list-cars` | List all cars |
+
+## Deployment
+
+### External Tomcat
+
+1. Copy WAR to Tomcat webapps:
+   ```bash
+   cp backend/target/backend-1.0-SNAPSHOT.war /path/to/tomcat/webapps/backend.war
+   ```
+
+2. Start Tomcat:
+   ```bash
+   /path/to/tomcat/bin/startup.sh  # Linux/Mac
+   /path/to/tomcat/bin/startup.bat  # Windows
+   ```
 
 ## Troubleshooting
 
-1. **Port 8080 already in use:**
-    - Stop other applications using port 8080
-    - Or change the port in `backend/pom.xml` (tomcat7 plugin configuration)
+**Port 8080 in use:**
+- Stop conflicting services or change port in `backend/pom.xml`
 
-2. **CLI can't connect to server:**
-    - Make sure the backend is running
-    - Check that the server is accessible at `http://localhost:8080/backend`
+**CLI connection failed:**
+- Verify backend is running at `http://localhost:8080/backend`
 
-3. **Build errors:**
-    - Make sure you have Java 25 installed
-    - Run `mvn clean package` to rebuild
-
+**Build errors:**
+- Ensure Java 25 is installed
+- Run `mvn clean package`

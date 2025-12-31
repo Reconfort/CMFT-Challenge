@@ -3,6 +3,8 @@ package creator.com.cmft.servlet;
 import com.google.gson.Gson;
 import creator.com.cmft.model.FuelStats;
 import creator.com.cmft.services.CarService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -11,75 +13,74 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.NoSuchElementException;
 
 /**
- * Manual servlet implementation demonstrating HTTP request lifecycle.
- * This servlet manually parses query parameters and explicitly sets
- * Content-Type and status codes.
+ * Manual servlet for fuel stats endpoint.
+ * Demonstrates manual query parameter parsing and explicit status code setting.
  */
-
 @WebServlet("/servlet/fuel-stats")
 public class FuelStatsServlet extends HttpServlet {
+    private static final Logger logger = LoggerFactory.getLogger(FuelStatsServlet.class);
     private CarService carService;
     private Gson gson;
 
     @Override
     public void init() throws ServletException {
         carService = CarService.getInstance();
-        gson = new Gson();
+        gson = ServletUtils.getGson();
     }
 
     @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        resp.setContentType("application/json");
-        resp.setCharacterEncoding("UTF-8");
-
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) 
+            throws ServletException, IOException {
+        logger.info("GET request received: {}?{}", req.getRequestURI(), req.getQueryString());
+        
+        ServletUtils.setJsonResponseHeaders(resp);
         PrintWriter out = resp.getWriter();
 
         try {
             String carIdParam = req.getParameter("carId");
+            
             if (carIdParam == null || carIdParam.trim().isEmpty()) {
-                // Explicitly set 400 Bad Request status
-                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                out.print("{\"error\": \"Missing carId parameter\"}");
-                out.flush();
+                logger.warn("Missing carId parameter");
+                ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_BAD_REQUEST, 
+                        "carId parameter is required");
                 return;
             }
 
-            // Parse the carId
             Long carId;
             try {
                 carId = Long.parseLong(carIdParam);
             } catch (NumberFormatException e) {
-                // Explicitly set 400 Bad Request status
-                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                out.print("{\"error\": \"Invalid carId format\"}");
-                out.flush();
+                logger.warn("Invalid carId format: {}", carIdParam);
+                ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_BAD_REQUEST, 
+                        "Invalid carId format. Must be a number");
                 return;
             }
 
-            // Fetch fuel statistics using shared service layer
+            logger.debug("Fetching fuel stats for carId: {}", carId);
+
             FuelStats stats = carService.getFuelStats(carId);
 
-            if (stats == null) {
-                // Explicitly set 404 Not Found status
-                resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                out.print("{\"error\": \"Car not found\"}");
-                out.flush();
-                return;
-            }
+            logger.info("Fuel stats retrieved successfully for carId: {}", carId);
 
-            // Explicitly set 200 OK status
             resp.setStatus(HttpServletResponse.SC_OK);
+            String responseJson = gson.toJson(stats);
+            logger.debug("Response for carId {}: {}", carId, responseJson);
+            out.print(responseJson);
+            out.flush();
 
-            // Convert to JSON and send response
-            out.print(gson.toJson(stats));
-            out.flush();
+        } catch (IllegalArgumentException e) {
+            logger.warn("Validation error: {}", e.getMessage());
+            ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+        } catch (NoSuchElementException e) {
+            logger.warn("Car not found: {}", e.getMessage());
+            ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_NOT_FOUND, e.getMessage());
         } catch (Exception e) {
-            // Explicitly set 500 Internal Server Error status
-            resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            out.print("{\"error\": \"Internal server error: " + e.getMessage() + "\"}");
-            out.flush();
+            logger.error("Unexpected error processing GET request", e);
+            ServletUtils.sendErrorResponse(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, 
+                    "Internal server error");
         }
     }
 }

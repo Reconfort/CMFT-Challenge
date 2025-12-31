@@ -3,15 +3,14 @@ package creator.com.cmft.model;
 public class FuelEntry {
     private double liters;
     private double price;
-    private int adometer;
+    private int odometer;
 
-    public FuelEntry(double liters, double price, int adometer){
+    public FuelEntry(double liters, double price, int odometer){
         this.liters = liters;
         this.price = price;
-        this.adometer = adometer;
+        this.odometer = odometer;
     }
 
-    //Getters and Setters
     public double getLiters(){
         return liters;
     }
@@ -28,11 +27,11 @@ public class FuelEntry {
         this.price = price;
     }
 
-    public int getAdometer(){
-        return adometer;
+    public int getOdometer(){
+        return odometer;
     }
 
-    public void setAdometer(int adometer){
-        this.adometer = adometer;
+    public void setOdometer(int odometer){
+        this.odometer = odometer;
     }
 }

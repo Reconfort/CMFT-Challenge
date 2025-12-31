@@ -11,7 +11,6 @@ public class FuelStats {
         this.averageConsumption = averageConsumption;
     }
 
-    //Getters and Setters
     public double getTotalFuel(){
         return totalFuel;
     }

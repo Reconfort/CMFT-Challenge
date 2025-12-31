@@ -5,15 +5,19 @@ import creator.com.cmft.model.FuelEntry;
 import creator.com.cmft.model.FuelStats;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * Service for managing cars and fuel entries.
+ */
 public class CarService {
     private static CarService instance;
     private final Map<Long, Car> cars;
     private final AtomicLong idGenerator;
 
     private CarService(){
-        cars = new HashMap<>();
+        cars = new ConcurrentHashMap<>();
         idGenerator = new AtomicLong(1);
     }
 
@@ -24,10 +28,19 @@ public class CarService {
         return instance;
     }
 
-    // CARS METHODS
-    public Car createCar(String brand, String model, int year){
+    public Car createCar(String brand, String model, Integer year){
+        if (brand == null || brand.trim().isEmpty()) {
+            throw new IllegalArgumentException("Brand cannot be null or empty");
+        }
+        if (model == null || model.trim().isEmpty()) {
+            throw new IllegalArgumentException("Model cannot be null or empty");
+        }
+        if (year == null || year < 1900 || year > 2100) {
+            throw new IllegalArgumentException("Year must be between 1900 and 2100");
+        }
+
         long id = idGenerator.getAndIncrement();
-        Car car = new Car(id, brand, model, year);
+        Car car = new Car(id, brand.trim(), model.trim(), year);
         cars.put(id, car);
         return car;
     }
@@ -36,55 +49,68 @@ public class CarService {
         return new ArrayList<>(cars.values());
     }
 
-    public Car getCarById(long id){
-        return cars.get(id);
+    public Car getCarById(Long id){
+        if (id == null) {
+            throw new IllegalArgumentException("Car ID cannot be null");
+        }
+        Car car = cars.get(id);
+        if (car == null) {
+            throw new NoSuchElementException("Car with id " + id + " not found");
+        }
+        return car;
     }
 
-
-    // FUEL METHODS
-    public FuelEntry addFuelEntry(Long carId, double liters, double price, int adometer){
-        Car car = cars.get(carId);
-        if (car == null){
-            return null;
+    public FuelEntry addFuelEntry(Long carId, Double liters, Double price, Integer odometer){
+        if (carId == null) {
+            throw new IllegalArgumentException("Car ID cannot be null");
+        }
+        if (liters == null || liters <= 0) {
+            throw new IllegalArgumentException("Liters must be greater than 0");
+        }
+        if (price == null || price < 0) {
+            throw new IllegalArgumentException("Price cannot be negative");
+        }
+        if (odometer == null || odometer < 0) {
+            throw new IllegalArgumentException("Odometer cannot be negative");
         }
 
-        FuelEntry entry = new FuelEntry(liters, price, adometer);
+        Car car = getCarById(carId);
+        FuelEntry entry = new FuelEntry(liters, price, odometer);
         car.addFuelEntry(entry);
         return entry;
     }
 
     public FuelStats getFuelStats(Long carId){
-        Car car = cars.get(carId);
-        if(car == null) {
-            return null;
+        if (carId == null) {
+            throw new IllegalArgumentException("Car ID cannot be null");
         }
 
+        Car car = getCarById(carId);
         List<FuelEntry> entries = car.getFuelEntries();
+        
         if (entries.isEmpty()){
-            return new FuelStats(0, 0, 0);
+            return new FuelStats(0.0, 0.0, 0.0);
         }
 
-        double totalFuel = 0;
-        double totalCost = 0;
+        double totalFuel = 0.0;
+        double totalCost = 0.0;
 
         for (FuelEntry entry: entries){
             totalFuel += entry.getLiters();
             totalCost += entry.getPrice();
         }
 
-        // Calculate average consumption (L/100km)
-        double averageConsumption = 0;
+        double averageConsumption = 0.0;
         if (entries.size() >= 2) {
-            // Sort by odometer to calculate distance
             List<FuelEntry> sortedEntries = new ArrayList<>(entries);
-            sortedEntries.sort(Comparator.comparingInt(FuelEntry::getAdometer));
+            sortedEntries.sort(Comparator.comparingInt(FuelEntry::getOdometer));
 
-            int firstOdometer = sortedEntries.get(0).getAdometer();
-            int lastOdometer = sortedEntries.get(sortedEntries.size() - 1).getAdometer();
+            int firstOdometer = sortedEntries.get(0).getOdometer();
+            int lastOdometer = sortedEntries.get(sortedEntries.size() - 1).getOdometer();
             int distance = lastOdometer - firstOdometer;
 
             if (distance > 0) {
-                averageConsumption = (totalFuel / distance) * 100;
+                averageConsumption = (totalFuel / distance) * 100.0;
             }
         }
 
